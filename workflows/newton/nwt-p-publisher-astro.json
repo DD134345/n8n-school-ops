@@ -61,7 +61,10 @@
           "id": "",
           "name": "Google Sheets (Newton)"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "p-04",
@@ -73,7 +76,7 @@
         100
       ],
       "parameters": {
-        "jsCode": "// Same key/value parsing as TL3 \"Read Config\" (accepts Khoá/Khóa/Key and Giá trị/Value).\nconst cfg = {};\nfor (const item of $input.all()) {\n  const key = item.json['Khoá'] ?? item.json['Khóa'] ?? item.json['Key'];\n  if (key === undefined || key === null || String(key).trim() === '') continue;\n  const value = item.json['Giá trị'] ?? item.json['Value'] ?? '';\n  cfg[String(key).trim()] = typeof value === 'string' ? value.trim() : value;\n}\nconst required = ['SITE_URL', 'GITHUB_REPO', 'GITHUB_BRANCH', 'APPROVER_EMAILS', 'ADMIN_EMAIL'];\nconst missing = required.filter((k) => !cfg[k] || String(cfg[k]).trim() === '');\nif (missing.length) throw new Error('Config thiếu khoá: ' + missing.join(', '));\nreturn [{ json: cfg }];\n"
+        "jsCode": "// Same key/value parsing as TL3 \"Read Config\" (accepts Khoá/Khóa/Key and Giá trị/Value).\nconst cfg = {};\nfor (const item of $input.all()) {\n  const key = item.json['Khoá'] ?? item.json['Khóa'] ?? item.json['Key'];\n  if (key === undefined || key === null || String(key).trim() === '') continue;\n  const value = item.json['Giá trị'] ?? item.json['Value'] ?? '';\n  cfg[String(key).trim()] = typeof value === 'string' ? value.trim() : value;\n}\n\n// Kill switch (Config tab): PAUSE_WORKFLOWS = \"P\", \"C, D\" or \"ALL\" stops this run quietly, no n8n login needed.\nconst pausedList = String(cfg.PAUSE_WORKFLOWS || '').toUpperCase().split(/[\\s,;]+/).filter(Boolean);\nif (pausedList.includes('ALL') || pausedList.includes('P')) return [];\nconst required = ['SITE_URL', 'GITHUB_REPO', 'GITHUB_BRANCH', 'APPROVER_EMAILS', 'ADMIN_EMAIL'];\nconst missing = required.filter((k) => !cfg[k] || String(cfg[k]).trim() === '');\nif (missing.length) throw new Error('Config thiếu khoá: ' + missing.join(', '));\nreturn [{ json: cfg }];\n"
       }
     },
     {
@@ -114,7 +117,10 @@
         }
       },
       "executeOnce": true,
-      "alwaysOutputData": false
+      "alwaysOutputData": false,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "p-06",
@@ -352,7 +358,10 @@
           "id": "",
           "name": "Google Sheets (Newton)"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "p-17",
@@ -396,7 +405,7 @@
           "schema": []
         },
         "options": {
-          "cellFormat": "USER_ENTERED"
+          "cellFormat": "RAW"
         }
       },
       "credentials": {

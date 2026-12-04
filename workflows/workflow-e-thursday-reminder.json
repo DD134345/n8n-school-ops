@@ -57,11 +57,14 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "jsCode": "const cfg = {};\nfor (const item of $input.all()) {\n  const key = item.json['Key'] ?? item.json['Kho\\u00e1'] ?? item.json['Kh\\u00f3a'];\n  if (key === undefined || key === null || String(key).trim() === '') continue;\n  const value = item.json['Value'] ?? item.json['Gi\\u00e1 tr\\u1ecb'] ?? '';\n  cfg[String(key).trim()] = typeof value === 'string' ? value.trim() : value;\n}\n\nconst missing = [\"SMTP_FROM\", \"HIEU_TRUONG_EMAIL\"].filter((k) => !String(cfg[k] ?? '').trim());\nif (missing.length) throw new Error('Config tab thiếu khoá: ' + missing.join(', '));\nreturn [{ json: cfg }];\n"
+        "jsCode": "const cfg = {};\nfor (const item of $input.all()) {\n  const key = item.json['Key'] ?? item.json['Kho\\u00e1'] ?? item.json['Kh\\u00f3a'];\n  if (key === undefined || key === null || String(key).trim() === '') continue;\n  const value = item.json['Value'] ?? item.json['Gi\\u00e1 tr\\u1ecb'] ?? '';\n  cfg[String(key).trim()] = typeof value === 'string' ? value.trim() : value;\n}\n\n// Kill switch (Config tab): PAUSE_WORKFLOWS = \"E\", \"C, D\" or \"ALL\" stops this run quietly, no n8n login needed.\nconst pausedList = String(cfg.PAUSE_WORKFLOWS || '').toUpperCase().split(/[\\s,;]+/).filter(Boolean);\nif (pausedList.includes('ALL') || pausedList.includes('E')) return [];\n\nconst missing = [\"SMTP_FROM\", \"HIEU_TRUONG_EMAIL\"].filter((k) => !String(cfg[k] ?? '').trim());\nif (missing.length) throw new Error('Config tab thiếu khoá: ' + missing.join(', '));\nreturn [{ json: cfg }];\n"
       },
       "id": "e1000001-0001-4000-8000-000000000015",
       "name": "Read Config",
@@ -118,7 +121,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -238,7 +244,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -365,7 +374,10 @@
           "name": "Google Sheets OAuth2"
         }
       },
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -483,7 +495,7 @@
             "Workflow": "E - Nhắc thực đơn",
             "Status": "ERROR",
             "Last Run": "",
-            "Details": "={{ 'Không gửi được Zalo nhắc thực đơn cho ' + $('Chọn người nhắc').item.json.name + ': ' + ($json.error?.message || JSON.stringify($json).slice(0, 200)) }}"
+            "Details": "={{ 'Không gửi được Zalo nhắc thực đơn cho ' + $('Chọn người nhắc').item.json.name + ': ' + String($json.error?.message || JSON.stringify($json).slice(0, 200)).replace(/(\\/bot)[A-Za-z0-9:_-]{20,}/g, '$1[ẩn]') }}"
           },
           "matchingColumns": [],
           "schema": [

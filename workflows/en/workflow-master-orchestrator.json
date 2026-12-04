@@ -57,7 +57,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -98,7 +101,10 @@
         }
       },
       "notesInFlow": true,
-      "notes": "Requires n8n API key.\nSettings → API → Create API Key"
+      "notes": "Requires n8n API key.\nSettings → API → Create API Key",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -122,7 +128,10 @@
           "id": "[YOUR_N8N_API_CREDENTIAL_ID]",
           "name": "n8n API Key"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -313,7 +322,9 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "cellFormat": "RAW"
+        }
       },
       "id": "m1000001-0001-4000-8000-000000000009",
       "name": "Log to System Health Sheet",

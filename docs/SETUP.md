@@ -341,7 +341,8 @@ promises a record of what was published, when, and by whom — and no such recor
 The Apps Script stamps approval only, and it is overwritten if the checkbox is unticked and
 re-ticked.
 
-Append-only. Workflow D writes one row per publish.
+Append-only. Workflow D writes one row per publish. Workflow Z also writes one row per approval or
+return made through Zalo (Method `Zalo: duyệt` / `Zalo: trả lại`, Result `APPROVED` / `RETURNED: <lý do>`).
 
 | Column | Header | Type | Notes |
 |--------|--------|------|-------|
@@ -351,9 +352,9 @@ Append-only. Workflow D writes one row per publish.
 | D | Content date | Date | The Ngày value of the published row |
 | E | Approved by | Text | Copied from the source row (Người duyệt) |
 | F | Approved at | DateTime | Copied from the source row (Thời điểm duyệt) |
-| G | Method | Text | WordPress API / Email to poster |
+| G | Method | Text | WordPress API / WordPress API (bài đã có, không đăng lại) / Email to poster / Zalo: duyệt / Zalo: trả lại |
 | H | Post URL | URL | Where it was published |
-| I | Result | Text | SUCCESS / FAILED |
+| I | Result | Text | SUCCESS / FAILED / APPROVED / RETURNED |
 
 Protect the whole tab against editing. Its value is that nobody can change it after the fact.
 
@@ -397,6 +398,7 @@ Tab nào được dùng do khoá `CONTENT_TABS` quyết định. Mã dùng trong
 | `HIEU_TRUONG_EMAIL` | E | E | |
 | `BAN_TRU_EMAIL` | | E | dự phòng khi tab Nhân sự chưa có ai |
 | `ZALO_BOT_NAME` | | Z | tên bot để bỏ @nhắc trong nhóm |
+| `PAUSE_WORKFLOWS` | | C, D, E, G, P, Master | để trống = chạy bình thường; `D` = tạm dừng đăng bài; `C, D`; `ALL`. Master nhắc trong email sức khoẻ khi còn tạm dừng |
 
 **Lệnh Zalo**: `thực đơn 06/10: …`, `lịch 07/10: …`, `thông báo: …`, `tin: …`,
 `duyệt tb 12`, `trả lại lich 5 <lý do>` (`duyệt 12` = thực đơn), `trợ giúp`.

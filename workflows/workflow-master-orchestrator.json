@@ -57,7 +57,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -98,7 +101,10 @@
         }
       },
       "notesInFlow": true,
-      "notes": "Requires n8n API key.\nSettings → API → Create API Key"
+      "notes": "Requires n8n API key.\nSettings → API → Create API Key",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -122,11 +128,14 @@
           "id": "[YOUR_N8N_API_CREDENTIAL_ID]",
           "name": "n8n API Key"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "jsCode": "// Combine data from both API calls. Figures are computed here; the model only explains them.\nconst cfg = $('Read Config').first().json;\nconst expected = String(cfg.EXPECTED_WORKFLOWS || '').split(',').map((s) => s.trim()).filter(Boolean);\nconst execs = $('HTTP - Get Failed Executions').first()?.json?.data || [];\nconst workflows = $('HTTP - Get Active Workflows').first()?.json?.data || [];\nconst byName = new Map(workflows.map((w) => [w.name, w]));\nconst ids = new Set(expected.map((n) => byName.get(n)?.id).filter(Boolean));\nconst since = Date.now() - 24 * 3600 * 1000;\nconst failed = execs.filter((e) => ['error', 'crashed'].includes(e.status) && ids.has(e.workflowId) && Date.parse(e.startedAt || e.stoppedAt || 0) >= since);\nconst missing = expected.filter((n) => !(byName.get(n) && byName.get(n).active === true));\nconst nameOf = (id) => (workflows.find((w) => w.id === id) || {}).name || id;\nconst issues = [];\nif (failed.length) issues.push(`${failed.length} lần chạy lỗi trong 24 giờ`);\nif (missing.length) issues.push(`Workflow không chạy (inactive hoặc không tồn tại): ${missing.join(', ')}`);\nreturn [{ json: {\n  timestamp: new Date().toISOString(),\n  overall_status: issues.length ? 'WARNING' : 'OK',\n  has_issues: issues.length > 0,\n  recent_failures_24h: failed.length,\n  missing_workflows: missing,\n  failed_details: failed.slice(0, 20).map((e) => ({ workflow: nameOf(e.workflowId), id: e.id, status: e.status, startedAt: e.startedAt })),\n  summary: issues.length ? issues.join('; ') : 'Hệ thống ổn: các workflow cần chạy đều đang chạy, không có lỗi trong 24 giờ.',\n} }];\n"
+        "jsCode": "// Combine data from both API calls. Figures are computed here; the model only explains them.\nconst cfg = $('Read Config').first().json;\nconst expected = String(cfg.EXPECTED_WORKFLOWS || '').split(',').map((s) => s.trim()).filter(Boolean);\nconst execs = $('HTTP - Get Failed Executions').first()?.json?.data || [];\nconst workflows = $('HTTP - Get Active Workflows').first()?.json?.data || [];\nconst byName = new Map(workflows.map((w) => [w.name, w]));\nconst ids = new Set(expected.map((n) => byName.get(n)?.id).filter(Boolean));\nconst since = Date.now() - 24 * 3600 * 1000;\nconst failed = execs.filter((e) => ['error', 'crashed'].includes(e.status) && ids.has(e.workflowId) && Date.parse(e.startedAt || e.stoppedAt || 0) >= since);\nconst missing = expected.filter((n) => !(byName.get(n) && byName.get(n).active === true));\nconst nameOf = (id) => (workflows.find((w) => w.id === id) || {}).name || id;\nconst issues = [];\nif (failed.length) issues.push(`${failed.length} lần chạy lỗi trong 24 giờ`);\nif (missing.length) issues.push(`Workflow không chạy (inactive hoặc không tồn tại): ${missing.join(', ')}`);\nconst paused = String(cfg.PAUSE_WORKFLOWS || '').toUpperCase().split(/[\\s,;]+/).filter(Boolean);\nif (paused.length) issues.push(`Đang tạm dừng bằng khoá PAUSE_WORKFLOWS trong Config: ${paused.join(', ')} (xoá giá trị để chạy lại)`);\nreturn [{ json: {\n  timestamp: new Date().toISOString(),\n  overall_status: issues.length ? 'WARNING' : 'OK',\n  has_issues: issues.length > 0,\n  recent_failures_24h: failed.length,\n  missing_workflows: missing,\n  paused_workflows: paused,\n  failed_details: failed.slice(0, 20).map((e) => ({ workflow: nameOf(e.workflowId), id: e.id, status: e.status, startedAt: e.startedAt })),\n  summary: issues.length ? issues.join('; ') : 'Hệ thống ổn: các workflow cần chạy đều đang chạy, không có lỗi trong 24 giờ.',\n} }];\n"
       },
       "id": "m1000001-0001-4000-8000-000000000004",
       "name": "Build Health Report",
@@ -313,7 +322,9 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "cellFormat": "RAW"
+        }
       },
       "id": "m1000001-0001-4000-8000-000000000009",
       "name": "Log to System Health Sheet",

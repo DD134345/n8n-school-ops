@@ -48,7 +48,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -67,7 +70,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const err = $('Error Trigger').first().json;\nconst cfg = $('Read Config').first().json;\nconst mailOk = Boolean(String(cfg.ADMIN_EMAIL || '').trim() && String(cfg.SMTP_FROM || '').trim());\nreturn [{\n  json: {\n    Timestamp: $now.setZone('Asia/Ho_Chi_Minh').toFormat('dd/MM/yyyy HH:mm:ss'),\n    Workflow: err.workflow?.name || 'Unknown',\n    Status: 'ERROR',\n    mail_ok: mailOk,\n    'Last Run': $now.setZone('Asia/Ho_Chi_Minh').toFormat('dd/MM/yyyy HH:mm:ss'),\n    Details: [\n      err.execution?.lastNodeExecuted ? 'Node: ' + err.execution.lastNodeExecuted : null,\n      err.execution?.error?.message || null,\n      err.execution?.url || null,\n      mailOk ? null : 'Thiếu ADMIN_EMAIL/SMTP_FROM trong Config - chưa gửi được email',\n    ].filter(Boolean).join(' | '),\n  },\n}];\n"
+        "jsCode": "// Secrets and personal data are masked before anything leaves n8n (System Health tab and email).\n// Tested in scripts/test/workflows.test.mjs.\nconst REDACTIONS = [\n  [/(\\/bot)[A-Za-z0-9:_-]{20,}/g, '$1[ẩn]'], // Zalo/Telegram bot token inside a URL\n  [/\\b(Bearer|Basic)\\s+[A-Za-z0-9._~+\\/=-]{8,}/gi, '$1 [ẩn]'], // Authorization header values\n  [/([?&#](?:key|api[_-]?key|access[_-]?token|refresh[_-]?token|token|password|pass|secret|signature|sig|code)=)[^&\\s\"'<>]+/gi, '$1[ẩn]'],\n  [/(\\b[a-z][a-z0-9+.-]*:\\/\\/)[^\\s\\/:@]+:[^\\s\\/@]+@/gi, '$1[ẩn]@'], // user:password@host\n  [/\\bAIza[0-9A-Za-z_-]{30,}/g, '[ẩn]'], // Google API key (Gemini)\n  [/\\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}/g, '[ẩn]'], // GitHub token\n  [/\\bsk-[A-Za-z0-9_-]{20,}/g, '[ẩn]'], // OpenAI-style key\n  [/\\beyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}/g, '[ẩn]'], // JWT\n  [/(\\b(?:password|passwd|secret|token|api[_-]?key|authorization)\"?\\s*[:=]\\s*)(\"[^\"]*\"|'[^']*'|[^\\s,;&}]{8,})/gi, '$1[ẩn]'],\n  [/\\b([A-Za-z0-9])[A-Za-z0-9._%+-]*@([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b/g, '$1***@$2'], // email: first letter + domain\n  [/(?<![\\d+])(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d(?!\\d)/g, '[SĐT]'], // Vietnamese phone number\n];\nconst redact = (v) => REDACTIONS.reduce((s, [re, to]) => s.replace(re, to), String(v ?? ''));\nconst escapeHtml = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n\nconst err = $('Error Trigger').first().json;\nconst cfg = $('Read Config').first().json;\nconst mailOk = Boolean(String(cfg.ADMIN_EMAIL || '').trim() && String(cfg.SMTP_FROM || '').trim());\nconst stamp = $now.setZone('Asia/Ho_Chi_Minh').toFormat('dd/MM/yyyy HH:mm:ss');\nconst workflow = redact(err.workflow?.name || 'Unknown');\nconst failedNode = redact(err.execution?.lastNodeExecuted || '');\nconst message = redact(err.execution?.error?.message || '').slice(0, 1000);\nreturn [{\n  json: {\n    Timestamp: stamp,\n    Workflow: workflow,\n    Status: 'ERROR',\n    mail_ok: mailOk,\n    'Last Run': stamp,\n    Details: [\n      failedNode ? 'Node: ' + failedNode : null,\n      message || null,\n      err.execution?.url || null,\n      mailOk ? null : 'Thiếu ADMIN_EMAIL/SMTP_FROM trong Config - chưa gửi được email',\n    ].filter(Boolean).join(' | '),\n    // Pre-escaped for the alert email, so error text can never inject HTML.\n    workflow_html: escapeHtml(workflow),\n    node_html: escapeHtml(failedNode || '?'),\n    message_html: escapeHtml(message || 'Không có chi tiết'),\n  },\n}];\n"
       },
       "id": "h1000001-0001-4000-8000-000000000004",
       "name": "Build Failure Row",
@@ -151,7 +154,9 @@
             }
           ]
         },
-        "options": {}
+        "options": {
+          "cellFormat": "RAW"
+        }
       },
       "id": "h1000001-0001-4000-8000-000000000005",
       "name": "Append System Health",
@@ -175,9 +180,9 @@
       "parameters": {
         "fromEmail": "={{ $('Read Config').first().json.SMTP_FROM }}",
         "toEmail": "={{ $('Read Config').first().json.ADMIN_EMAIL }}",
-        "subject": "=[LỖI] {{ $('Error Trigger').first().json.workflow?.name || 'Workflow không rõ' }} — Victoria TL3",
+        "subject": "=[LỖI] {{ $('Build Failure Row').first().json.Workflow || 'Workflow không rõ' }} — Victoria TL3",
         "emailFormat": "html",
-        "html": "=<h2>❌ Workflow thất bại</h2>\n<p><strong>Workflow:</strong> {{ $('Error Trigger').first().json.workflow?.name || '?' }}</p>\n<p><strong>Node lỗi:</strong> {{ $('Error Trigger').first().json.execution?.lastNodeExecuted || '?' }}</p>\n<p><strong>Thời gian:</strong> {{ $now.setZone('Asia/Ho_Chi_Minh').toFormat('dd/MM/yyyy HH:mm') }}</p>\n<p><strong>Thông báo lỗi:</strong></p>\n<pre>{{ $('Error Trigger').first().json.execution?.error?.message || 'Không có chi tiết' }}</pre>\n<p><a href=\"{{ $('Error Trigger').first().json.execution?.url || '#' }}\">Mở lần chạy trong n8n</a></p>\n<hr>\n<p><em>Gửi tự động bởi H - Global Error Handler. Không có nội dung nào được đăng do lỗi này.</em></p>",
+        "html": "=<h2>❌ Workflow thất bại</h2>\n<p><strong>Workflow:</strong> {{ $('Build Failure Row').first().json.workflow_html }}</p>\n<p><strong>Node lỗi:</strong> {{ $('Build Failure Row').first().json.node_html }}</p>\n<p><strong>Thời gian:</strong> {{ $now.setZone('Asia/Ho_Chi_Minh').toFormat('dd/MM/yyyy HH:mm') }}</p>\n<p><strong>Thông báo lỗi:</strong></p>\n<pre>{{ $('Build Failure Row').first().json.message_html }}</pre>\n<p><a href=\"{{ $('Error Trigger').first().json.execution?.url || '#' }}\">Mở lần chạy trong n8n</a></p>\n<hr>\n<p><em>Gửi tự động bởi H - Global Error Handler. Không có nội dung nào được đăng do lỗi này.</em></p>",
         "options": {
           "appendAttribution": false
         }
