@@ -42,6 +42,7 @@ whole pipeline is readable in one place, and work can continue by hand if automa
 | `workflows/` | n8n workflow exports (Vietnamese). `workflows/en/` is the English mirror; `workflows/newton/` holds the kindergarten site's publisher |
 | `scripts/` | Google Apps Script (approval stamp) and the n8n backup script. `scripts/en/` mirrors it; `scripts/newton/` has the kindergarten approval stamp |
 | `dashboard/` | Static status dashboard + small proxy. `dashboard/en/` mirrors it |
+| `docs/` | `SETUP.md` (Sheet tabs, credentials, Config keys) and `HARDENING.md` (retries, no double posts, redaction, kill switch) |
 | `infra/` | Docker Compose for n8n + Postgres (n8n image pinned in `Dockerfile`), and `.env.example`. Ollama runs natively on the host |
 | `website/` | Git submodule: the kindergarten website (Astro) |
 
@@ -119,6 +120,8 @@ As they appear in the n8n editor (click a name to expand). Red markers only mean
 - No student personal data is processed.
 - Every failure alerts a person or is visible in the Sheet.
 - Staff don't learn new software: Google Sheets (and Zalo) only.
+- Error text is cleaned of secrets and phone numbers before it reaches the Sheet or an email.
+- Anyone with the Sheet can pause a workflow: Config key `PAUSE_WORKFLOWS` (`D`, `C, D` or `ALL`).
 
 ## Built with
 
@@ -156,6 +159,13 @@ docker compose up -d        # n8n on http://<VM_IP>:5678
 All workflows ship inactive. Fill each campus Sheet's `Config` and `Nhân sự` tabs first
 (`docs/SETUP.md`). `workflows/` (Vietnamese) is canonical; `workflows/en/` only mirrors the
 core fixes.
+
+Before importing a changed workflow, run the checks (Node 20+, no install needed):
+
+```bash
+node scripts/check-workflows.mjs
+node --test scripts/test/*.test.mjs
+```
 
 Website:
 

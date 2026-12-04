@@ -72,11 +72,14 @@
           "name": "Google Sheets OAuth2"
         }
       },
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "jsCode": "// ---- shared helpers (same block in every multi-tab Code node) ----\nconst noAcc = (s) => String(s ?? '').normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D')\n  .normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');\nconst low = (s) => noAcc(s).toLowerCase().trim();\nconst truthy = (v) => v === true || ['TRUE', 'CO', 'X', '1'].includes(noAcc(v).trim().toUpperCase());\nconst TAB_CODES = { 'thuc don': 'td', 'thong bao': 'tb', 'lich/tkb': 'lich', 'lich': 'lich', 'tin hoat dong': 'tin' };\nconst TAB_EMOJI = { td: '🍽️', tb: '📢', lich: '📅', tin: '🌟' };\nconst tabCode = (tab) => TAB_CODES[low(tab)] || low(tab).replace(/[^a-z0-9]+/g, '');\nconst parseTabs = (v) => String(v || 'Thực đơn').split(',').map((t) => t.trim()).filter(Boolean);\nconst colLetter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };\nconst qTab = (tab) => `'${String(tab).replace(/'/g, \"''\")}'`;\nconst batchQuery = (tabs) => tabs.map((t) => 'ranges=' + encodeURIComponent(`${qTab(t)}!A1:Z`)).join('&');\n// valueRange -> { cols: {header: letter}, rows: [{...header: value, row_number}] }\nconst readTab = (vr) => {\n  const values = (vr && vr.values) || [];\n  const header = (values[0] || []).map((h) => String(h ?? '').trim());\n  const cols = {};\n  header.forEach((h, i) => { if (h) cols[h] = colLetter(i); });\n  const rows = values.slice(1).map((r, i) => {\n    const o = { row_number: i + 2 };\n    header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; });\n    return o;\n  });\n  return { cols, rows };\n};\nconst cell = (tab, cols, header, row) => {\n  if (!cols[header]) throw new Error(`Tab \"${tab}\" thiếu cột \"${header}\"`);\n  return `${qTab(tab)}!${cols[header]}${row}`;\n};\nconst PHONE = /(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d/;\nconst nowVN = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nconst todayVN = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' });\n// ---- end shared helpers ----\n\nconst cfg = {};\nfor (const item of $input.all()) {\n  const key = item.json['Key'] ?? item.json['Khoá'] ?? item.json['Khóa'];\n  if (key === undefined || key === null || String(key).trim() === '') continue;\n  const value = item.json['Value'] ?? item.json['Giá trị'] ?? '';\n  cfg[String(key).trim()] = typeof value === 'string' ? value.trim() : value;\n}\n\nconst need = ['CMS_TYPE', 'SMTP_FROM', 'ADMIN_EMAIL', 'POSTER_EMAIL'];\nif (String(cfg.CMS_TYPE || '').toLowerCase() === 'wordpress') need.push('WORDPRESS_URL');\nconst missing = need.filter((k) => !String(cfg[k] ?? '').trim());\nif (missing.length) throw new Error('Config tab thiếu khoá: ' + missing.join(', '));\ncfg.CMS_TYPE = String(cfg.CMS_TYPE).toLowerCase();\ncfg.WORDPRESS_URL = String(cfg.WORDPRESS_URL || '').replace(/\\/+$/, '');\n// The WordPress password is sent to this URL, so anyone who can edit Config could redirect it.\n// Only public https sites are accepted (protect the Config tab too).\nif (cfg.CMS_TYPE === 'wordpress') {\n  const m = cfg.WORDPRESS_URL.match(/^https:\\/\\/([^/:?#]+)(?::\\d+)?(\\/[^?#]*)?$/i);\n  const host = m ? m[1].toLowerCase() : '';\n  const internal = !host || !host.includes('.') || /^(localhost|winhost|n8n|postgres)$/.test(host) || /\\.(local|internal|lan)$/.test(host)\n    || /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/.test(host) || /^172\\.(1[6-9]|2\\d|3[01])\\./.test(host) || /^\\[?[0-9a-f:]+\\]?$/.test(host);\n  if (internal) throw new Error('WORDPRESS_URL trong Config phải là địa chỉ https công khai của website (ví dụ https://truong.edu.vn)');\n}\ncfg.CONTENT_TABS = parseTabs(cfg.CONTENT_TABS).join(', ');\ncfg.batch_query = batchQuery(parseTabs(cfg.CONTENT_TABS));\nreturn [{ json: cfg }];\n"
+        "jsCode": "// ---- shared helpers (same block in every multi-tab Code node) ----\nconst noAcc = (s) => String(s ?? '').normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D')\n  .normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');\nconst low = (s) => noAcc(s).toLowerCase().trim();\nconst truthy = (v) => v === true || ['TRUE', 'CO', 'X', '1'].includes(noAcc(v).trim().toUpperCase());\nconst TAB_CODES = { 'thuc don': 'td', 'thong bao': 'tb', 'lich/tkb': 'lich', 'lich': 'lich', 'tin hoat dong': 'tin' };\nconst TAB_EMOJI = { td: '🍽️', tb: '📢', lich: '📅', tin: '🌟' };\nconst tabCode = (tab) => TAB_CODES[low(tab)] || low(tab).replace(/[^a-z0-9]+/g, '');\nconst parseTabs = (v) => String(v || 'Thực đơn').split(',').map((t) => t.trim()).filter(Boolean);\nconst colLetter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };\nconst qTab = (tab) => `'${String(tab).replace(/'/g, \"''\")}'`;\nconst batchQuery = (tabs) => tabs.map((t) => 'ranges=' + encodeURIComponent(`${qTab(t)}!A1:Z`)).join('&');\n// valueRange -> { cols: {header: letter}, rows: [{...header: value, row_number}] }\nconst readTab = (vr) => {\n  const values = (vr && vr.values) || [];\n  const header = (values[0] || []).map((h) => String(h ?? '').trim());\n  const cols = {};\n  header.forEach((h, i) => { if (h) cols[h] = colLetter(i); });\n  const rows = values.slice(1).map((r, i) => {\n    const o = { row_number: i + 2 };\n    header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; });\n    return o;\n  });\n  return { cols, rows };\n};\nconst cell = (tab, cols, header, row) => {\n  if (!cols[header]) throw new Error(`Tab \"${tab}\" thiếu cột \"${header}\"`);\n  return `${qTab(tab)}!${cols[header]}${row}`;\n};\nconst PHONE = /(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d/;\nconst nowVN = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nconst todayVN = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' });\n// ---- end shared helpers ----\n\nconst cfg = {};\nfor (const item of $input.all()) {\n  const key = item.json['Key'] ?? item.json['Khoá'] ?? item.json['Khóa'];\n  if (key === undefined || key === null || String(key).trim() === '') continue;\n  const value = item.json['Value'] ?? item.json['Giá trị'] ?? '';\n  cfg[String(key).trim()] = typeof value === 'string' ? value.trim() : value;\n}\n\n// Kill switch (Config tab): PAUSE_WORKFLOWS = \"D\", \"C, D\" or \"ALL\" stops this run quietly, no n8n login needed.\nconst pausedList = String(cfg.PAUSE_WORKFLOWS || '').toUpperCase().split(/[\\s,;]+/).filter(Boolean);\nif (pausedList.includes('ALL') || pausedList.includes('D')) return [];\n\nconst need = ['CMS_TYPE', 'SMTP_FROM', 'ADMIN_EMAIL', 'POSTER_EMAIL'];\nif (String(cfg.CMS_TYPE || '').toLowerCase() === 'wordpress') need.push('WORDPRESS_URL');\nconst missing = need.filter((k) => !String(cfg[k] ?? '').trim());\nif (missing.length) throw new Error('Config tab thiếu khoá: ' + missing.join(', '));\ncfg.CMS_TYPE = String(cfg.CMS_TYPE).toLowerCase();\ncfg.WORDPRESS_URL = String(cfg.WORDPRESS_URL || '').replace(/\\/+$/, '');\n// The WordPress password is sent to this URL, so anyone who can edit Config could redirect it.\n// Only public https sites are accepted (protect the Config tab too).\nif (cfg.CMS_TYPE === 'wordpress') {\n  const m = cfg.WORDPRESS_URL.match(/^https:\\/\\/([^/:?#]+)(?::\\d+)?(\\/[^?#]*)?$/i);\n  const host = m ? m[1].toLowerCase() : '';\n  const internal = !host || !host.includes('.') || /^(localhost|winhost|n8n|postgres)$/.test(host) || /\\.(local|internal|lan)$/.test(host)\n    || /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/.test(host) || /^172\\.(1[6-9]|2\\d|3[01])\\./.test(host) || /^\\[?[0-9a-f:]+\\]?$/.test(host);\n  if (internal) throw new Error('WORDPRESS_URL trong Config phải là địa chỉ https công khai của website (ví dụ https://truong.edu.vn)');\n}\ncfg.CONTENT_TABS = parseTabs(cfg.CONTENT_TABS).join(', ');\ncfg.batch_query = batchQuery(parseTabs(cfg.CONTENT_TABS));\nreturn [{ json: cfg }];\n"
       },
       "id": "0e39a929-b670-5618-b656-fbed17e155d8",
       "name": "Read Config",
@@ -110,11 +113,14 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
-        "jsCode": "// ---- shared helpers (same block in every multi-tab Code node) ----\nconst noAcc = (s) => String(s ?? '').normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D')\n  .normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');\nconst low = (s) => noAcc(s).toLowerCase().trim();\nconst truthy = (v) => v === true || ['TRUE', 'CO', 'X', '1'].includes(noAcc(v).trim().toUpperCase());\nconst TAB_CODES = { 'thuc don': 'td', 'thong bao': 'tb', 'lich/tkb': 'lich', 'lich': 'lich', 'tin hoat dong': 'tin' };\nconst TAB_EMOJI = { td: '🍽️', tb: '📢', lich: '📅', tin: '🌟' };\nconst tabCode = (tab) => TAB_CODES[low(tab)] || low(tab).replace(/[^a-z0-9]+/g, '');\nconst parseTabs = (v) => String(v || 'Thực đơn').split(',').map((t) => t.trim()).filter(Boolean);\nconst colLetter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };\nconst qTab = (tab) => `'${String(tab).replace(/'/g, \"''\")}'`;\nconst batchQuery = (tabs) => tabs.map((t) => 'ranges=' + encodeURIComponent(`${qTab(t)}!A1:Z`)).join('&');\n// valueRange -> { cols: {header: letter}, rows: [{...header: value, row_number}] }\nconst readTab = (vr) => {\n  const values = (vr && vr.values) || [];\n  const header = (values[0] || []).map((h) => String(h ?? '').trim());\n  const cols = {};\n  header.forEach((h, i) => { if (h) cols[h] = colLetter(i); });\n  const rows = values.slice(1).map((r, i) => {\n    const o = { row_number: i + 2 };\n    header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; });\n    return o;\n  });\n  return { cols, rows };\n};\nconst cell = (tab, cols, header, row) => {\n  if (!cols[header]) throw new Error(`Tab \"${tab}\" thiếu cột \"${header}\"`);\n  return `${qTab(tab)}!${cols[header]}${row}`;\n};\nconst PHONE = /(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d/;\nconst nowVN = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nconst todayVN = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' });\n// ---- end shared helpers ----\n\n// Approved, not yet published rows across every content tab. \"IF - Approved and Not Posted\"\n// re-checks the same conditions as a second guard (hard rule 2).\nconst cfg = $('Read Config').first().json;\nconst tabs = parseTabs(cfg.CONTENT_TABS);\nconst ranges = ($input.first().json.valueRanges) || [];\n// WP_CATEGORIES: \"Thực đơn=12; Thông báo=5\"\nconst cats = {};\nString(cfg.WP_CATEGORIES || '').split(/[;\\n]/).forEach((p) => {\n  const [k, v] = p.split('=');\n  if (k && v && /^\\d+$/.test(v.trim())) cats[low(k)] = Number(v.trim());\n});\nconst out = [];\ntabs.forEach((tab, t) => {\n  const { cols, rows } = readTab(ranges[t]);\n  for (const r of rows) {\n    if (!truthy(r['Duyệt']) || truthy(r['Đã đăng']) || String(r['URL bài đăng'] ?? '').trim()) continue;\n    if (!String(r['Bản website'] ?? '').trim()) continue;\n    out.push({ json: {\n      ...r,\n      'Duyệt': true, 'Đã đăng': false,\n      'Người duyệt': String(r['Người duyệt'] ?? '').trim() || 'không xác định (xem lịch sử phiên bản)',\n      tab, row_number: r.row_number,\n      title: `${tab} - ${r['Ngày']}`,\n      wp_categories: cats[low(tab)] ? [cats[low(tab)]] : [],\n      cell_posted: cell(tab, cols, 'Đã đăng', r.row_number), cell_url: cell(tab, cols, 'URL bài đăng', r.row_number),\n      cell_note: cell(tab, cols, 'Ghi chú', r.row_number),\n    } });\n  }\n});\nreturn out;\n"
+        "jsCode": "// ---- shared helpers (same block in every multi-tab Code node) ----\nconst noAcc = (s) => String(s ?? '').normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D')\n  .normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');\nconst low = (s) => noAcc(s).toLowerCase().trim();\nconst truthy = (v) => v === true || ['TRUE', 'CO', 'X', '1'].includes(noAcc(v).trim().toUpperCase());\nconst TAB_CODES = { 'thuc don': 'td', 'thong bao': 'tb', 'lich/tkb': 'lich', 'lich': 'lich', 'tin hoat dong': 'tin' };\nconst TAB_EMOJI = { td: '🍽️', tb: '📢', lich: '📅', tin: '🌟' };\nconst tabCode = (tab) => TAB_CODES[low(tab)] || low(tab).replace(/[^a-z0-9]+/g, '');\nconst parseTabs = (v) => String(v || 'Thực đơn').split(',').map((t) => t.trim()).filter(Boolean);\nconst colLetter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };\nconst qTab = (tab) => `'${String(tab).replace(/'/g, \"''\")}'`;\nconst batchQuery = (tabs) => tabs.map((t) => 'ranges=' + encodeURIComponent(`${qTab(t)}!A1:Z`)).join('&');\n// valueRange -> { cols: {header: letter}, rows: [{...header: value, row_number}] }\nconst readTab = (vr) => {\n  const values = (vr && vr.values) || [];\n  const header = (values[0] || []).map((h) => String(h ?? '').trim());\n  const cols = {};\n  header.forEach((h, i) => { if (h) cols[h] = colLetter(i); });\n  const rows = values.slice(1).map((r, i) => {\n    const o = { row_number: i + 2 };\n    header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; });\n    return o;\n  });\n  return { cols, rows };\n};\nconst cell = (tab, cols, header, row) => {\n  if (!cols[header]) throw new Error(`Tab \"${tab}\" thiếu cột \"${header}\"`);\n  return `${qTab(tab)}!${cols[header]}${row}`;\n};\nconst PHONE = /(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d/;\nconst nowVN = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nconst todayVN = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' });\n// ---- end shared helpers ----\n\n// Approved, not yet published rows across every content tab. \"IF - Approved and Not Posted\"\n// re-checks the same conditions as a second guard (hard rule 2).\nconst cfg = $('Read Config').first().json;\nconst tabs = parseTabs(cfg.CONTENT_TABS);\nconst ranges = ($input.first().json.valueRanges) || [];\n// WP_CATEGORIES: \"Thực đơn=12; Thông báo=5\"\nconst cats = {};\nString(cfg.WP_CATEGORIES || '').split(/[;\\n]/).forEach((p) => {\n  const [k, v] = p.split('=');\n  if (k && v && /^\\d+$/.test(v.trim())) cats[low(k)] = Number(v.trim());\n});\n// Idempotency key: the same row always gets the same WordPress slug, so a run that posted but\n// could not mark the Sheet (Google error, timeout) finds its own post next time instead of posting again.\nconst fnv1a = (s) => { let h = 0x811c9dc5; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, '0'); };\nconst slugOf = (tab, date, body) => {\n  const base = low(`${tab} ${date}`).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);\n  return `${base}-${fnv1a([tab, date, String(body).trim()].join('\\u241f'))}`;\n};\nconst out = [];\ntabs.forEach((tab, t) => {\n  const { cols, rows } = readTab(ranges[t]);\n  for (const r of rows) {\n    if (!truthy(r['Duyệt']) || truthy(r['Đã đăng']) || String(r['URL bài đăng'] ?? '').trim()) continue;\n    if (!String(r['Bản website'] ?? '').trim()) continue;\n    out.push({ json: {\n      ...r,\n      'Duyệt': true, 'Đã đăng': false,\n      'Người duyệt': String(r['Người duyệt'] ?? '').trim() || 'không xác định (xem lịch sử phiên bản)',\n      tab, row_number: r.row_number,\n      title: `${tab} - ${r['Ngày']}`,\n      wp_slug: slugOf(tab, r['Ngày'], r['Bản website']),\n      wp_categories: cats[low(tab)] ? [cats[low(tab)]] : [],\n      cell_posted: cell(tab, cols, 'Đã đăng', r.row_number), cell_url: cell(tab, cols, 'URL bài đăng', r.row_number),\n      cell_note: cell(tab, cols, 'Ghi chú', r.row_number),\n    } });\n  }\n});\nreturn out;\n"
       },
       "id": "ba1bcca4-ebaa-500b-ac11-b3ada49056de",
       "name": "Chọn hàng đã duyệt",
@@ -231,12 +237,13 @@
     },
     {
       "parameters": {
+        "method": "POST",
         "url": "={{ $('Read Config').first().json.WORDPRESS_URL }}/wp-json/wp/v2/posts",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpBasicAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ title: $json.title, content: $json[\"Bản website\"], status: \"publish\", categories: $json.wp_categories }) }}",
+        "jsonBody": "={{ JSON.stringify({ title: $('IF - Approved and Not Posted').item.json.title, content: $('IF - Approved and Not Posted').item.json[\"Bản website\"], status: \"publish\", slug: $('IF - Approved and Not Posted').item.json.wp_slug, categories: $('IF - Approved and Not Posted').item.json.wp_categories }) }}",
         "options": {
           "timeout": 30000
         }
@@ -246,8 +253,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1600,
-        220
+        2040,
+        260
       ],
       "credentials": {
         "httpBasicAuth": {
@@ -264,13 +271,13 @@
             {
               "id": "set-url",
               "name": "post_url",
-              "value": "={{ $json.link || $json.guid?.rendered || 'Published - check site' }}",
+              "value": "={{ $json.link || $json.body?.[0]?.link || $json.guid?.rendered || 'Published - check site' }}",
               "type": "string"
             },
             {
               "id": "set-method",
               "name": "publish_method",
-              "value": "WordPress API",
+              "value": "={{ Array.isArray($json.body) ? 'WordPress API (bài đã có, không đăng lại)' : 'WordPress API' }}",
               "type": "string"
             },
             {
@@ -330,8 +337,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1840,
-        140
+        2260,
+        120
       ]
     },
     {
@@ -443,7 +450,7 @@
         "toEmail": "={{ $('Read Config').first().json.ADMIN_EMAIL }}",
         "subject": "=[LỖI] Không thể đăng bài tự động - {{ $('IF - Approved and Not Posted').item.json['Ngày'] }}",
         "emailFormat": "html",
-        "html": "=<h2>⚠️ Lỗi đăng bài tự động</h2>\n<p>WordPress API trả về lỗi. Nội dung đã được gửi qua email cho người đăng bài.</p>\n<p><strong>Mục:</strong> {{ $('IF - Approved and Not Posted').item.json.tab }} (hàng {{ $('IF - Approved and Not Posted').item.json.row_number }})</p>\n<p><strong>Ngày:</strong> {{ $('IF - Approved and Not Posted').item.json['Ngày'] }}</p>\n<p><strong>Chi tiết lỗi:</strong> {{ $json.error?.message || 'Unknown error' }}</p>\n<p><em>Vui lòng kiểm tra kết nối WordPress API.</em></p>",
+        "html": "=<h2>⚠️ Lỗi đăng bài tự động</h2>\n<p>WordPress API trả về lỗi. Nội dung đã được gửi qua email cho người đăng bài.</p>\n<p><strong>Mục:</strong> {{ $('IF - Approved and Not Posted').item.json.tab }} (hàng {{ $('IF - Approved and Not Posted').item.json.row_number }})</p>\n<p><strong>Ngày:</strong> {{ $('IF - Approved and Not Posted').item.json['Ngày'] }}</p>\n<p><strong>Chi tiết lỗi:</strong> {{ String($json.error?.message || 'Unknown error').slice(0, 500).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</p>\n<p><em>Vui lòng kiểm tra kết nối WordPress API.</em></p>",
         "options": {
           "appendAttribution": false
         }
@@ -453,8 +460,8 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        1840,
-        300
+        2260,
+        320
       ],
       "credentials": {
         "smtp": {
@@ -483,7 +490,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2080,
+        2480,
         340
       ]
     },
@@ -505,7 +512,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2300,
+        2700,
         340
       ],
       "credentials": {
@@ -513,7 +520,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -524,7 +534,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2520,
+        2920,
         340
       ]
     },
@@ -648,7 +658,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2740,
+        3140,
         340
       ],
       "notesInFlow": true,
@@ -659,6 +669,93 @@
           "name": "Google Sheets OAuth2"
         }
       }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Read Config').first().json.WORDPRESS_URL }}/wp-json/wp/v2/posts",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "slug",
+              "value": "={{ $json.wp_slug }}"
+            },
+            {
+              "name": "status",
+              "value": "publish,future,draft,pending,private"
+            },
+            {
+              "name": "_fields",
+              "value": "id,link,status"
+            },
+            {
+              "name": "per_page",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "d1000001-0001-4000-8000-000000000020",
+      "name": "WordPress - Tìm bài đã đăng",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1600,
+        200
+      ],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "[YOUR_WORDPRESS_CREDENTIAL_ID]",
+          "name": "WordPress Application Password"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-wp-post-exists",
+              "leftValue": "={{ Array.isArray($json.body) && $json.body.length > 0 }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d1000001-0001-4000-8000-000000000021",
+      "name": "IF - Bài đã có trên WordPress",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1820,
+        200
+      ]
     }
   ],
   "connections": {
@@ -739,7 +836,7 @@
       "main": [
         [
           {
-            "node": "WordPress - Create Post",
+            "node": "WordPress - Tìm bài đã đăng",
             "type": "main",
             "index": 0
           }
@@ -849,6 +946,42 @@
         [
           {
             "node": "Append Audit Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WordPress - Tìm bài đã đăng": {
+      "main": [
+        [
+          {
+            "node": "IF - Bài đã có trên WordPress",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email - WP Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF - Bài đã có trên WordPress": {
+      "main": [
+        [
+          {
+            "node": "Set - WordPress Success",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WordPress - Create Post",
             "type": "main",
             "index": 0
           }

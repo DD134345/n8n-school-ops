@@ -55,7 +55,9 @@
         "columns": {
           "mappingMode": "autoMapInputData"
         },
-        "options": {}
+        "options": {
+          "cellFormat": "RAW"
+        }
       },
       "id": "f1000001-0001-4000-8000-000000000003",
       "name": "Append to Features Sheet",

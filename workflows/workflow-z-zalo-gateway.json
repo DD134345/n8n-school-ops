@@ -86,7 +86,10 @@
         }
       },
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "z-5",
@@ -119,7 +122,10 @@
         }
       },
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "z-6",
@@ -172,7 +178,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// ---- shared helpers (same block in every multi-tab Code node) ----\nconst noAcc = (s) => String(s ?? '').normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D')\n  .normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');\nconst low = (s) => noAcc(s).toLowerCase().trim();\nconst truthy = (v) => v === true || ['TRUE', 'CO', 'X', '1'].includes(noAcc(v).trim().toUpperCase());\nconst TAB_CODES = { 'thuc don': 'td', 'thong bao': 'tb', 'lich/tkb': 'lich', 'lich': 'lich', 'tin hoat dong': 'tin' };\nconst TAB_EMOJI = { td: '🍽️', tb: '📢', lich: '📅', tin: '🌟' };\nconst tabCode = (tab) => TAB_CODES[low(tab)] || low(tab).replace(/[^a-z0-9]+/g, '');\nconst parseTabs = (v) => String(v || 'Thực đơn').split(',').map((t) => t.trim()).filter(Boolean);\nconst colLetter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };\nconst qTab = (tab) => `'${String(tab).replace(/'/g, \"''\")}'`;\nconst batchQuery = (tabs) => tabs.map((t) => 'ranges=' + encodeURIComponent(`${qTab(t)}!A1:Z`)).join('&');\n// valueRange -> { cols: {header: letter}, rows: [{...header: value, row_number}] }\nconst readTab = (vr) => {\n  const values = (vr && vr.values) || [];\n  const header = (values[0] || []).map((h) => String(h ?? '').trim());\n  const cols = {};\n  header.forEach((h, i) => { if (h) cols[h] = colLetter(i); });\n  const rows = values.slice(1).map((r, i) => {\n    const o = { row_number: i + 2 };\n    header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; });\n    return o;\n  });\n  return { cols, rows };\n};\nconst cell = (tab, cols, header, row) => {\n  if (!cols[header]) throw new Error(`Tab \"${tab}\" thiếu cột \"${header}\"`);\n  return `${qTab(tab)}!${cols[header]}${row}`;\n};\nconst PHONE = /(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d/;\nconst nowVN = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nconst todayVN = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' });\n// ---- end shared helpers ----\n\n// Validate each approve/return against the current sheet and prepare the cells to write.\nconst cfg = {};\nfor (const it of $('Đọc Config').all()) { const k = String(it.json['Key'] ?? '').trim(); if (k) cfg[k] = String(it.json['Value'] ?? '').trim(); }\nconst tabs = parseTabs(cfg.CONTENT_TABS);\nconst ranges = ($input.first().json.valueRanges) || [];\nconst sheet = {};\ntabs.forEach((t, i) => { sheet[t] = readTab(ranges[i]); });\nconst out = [];\nfor (const it of $('Theo hành động').all(1)) {\n  const a = it.json;\n  const s = sheet[a.tab] || { cols: {}, rows: [] };\n  const r = s.rows.find((x) => x.row_number === Number(a.row_number));\n  const ref = `${a.code} ${a.row_number}`;\n  let ok = false, reply, data = [];\n  if (!r || !String(r['Ngày'] ?? '').trim()) reply = `Không có hàng ${a.row_number} trong tab ${a.tab}.`;\n  else if (truthy(r['Đã đăng'])) reply = `${ref} (${a.tab} ngày ${r['Ngày']}) đã đăng rồi.`;\n  else if (a.action_name === 'approve' && truthy(r['Duyệt'])) reply = `${ref} đã được duyệt trước đó.`;\n  else if (a.action_name === 'approve' && !String(r['Bản website'] ?? '').trim()) reply = `${ref} chưa có bản nháp nên chưa duyệt được.`;\n  else {\n    ok = true;\n    if (a.action_name === 'approve') {\n      data = [\n        { range: cell(a.tab, s.cols, 'Duyệt', r.row_number), values: [[true]] },\n        { range: cell(a.tab, s.cols, 'Người duyệt', r.row_number), values: [[a.approver]] },\n        { range: cell(a.tab, s.cols, 'Thời điểm duyệt', r.row_number), values: [[nowVN()]] },\n      ];\n      reply = `Đã duyệt ${ref} (${a.tab} ngày ${r['Ngày']}). Hệ thống sẽ đăng trong ít phút.`;\n    } else {\n      const note = [String(r['Ghi chú'] ?? '').trim(), `Trả lại bởi ${a.approver}: ${a.reason}`].filter(Boolean).join(' | ');\n      data = [{ range: cell(a.tab, s.cols, 'Ghi chú', r.row_number), values: [[note]] }];\n      reply = `Đã trả lại ${ref}. Lý do: ${a.reason}. Người nhập sửa trên bảng tính hoặc gửi lại.`;\n    }\n  }\n  out.push({ json: { ...a, ok, reply, data, route: ok ? 0 : 1 } });\n}\nreturn out;\n"
+        "jsCode": "// ---- shared helpers (same block in every multi-tab Code node) ----\nconst noAcc = (s) => String(s ?? '').normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D')\n  .normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');\nconst low = (s) => noAcc(s).toLowerCase().trim();\nconst truthy = (v) => v === true || ['TRUE', 'CO', 'X', '1'].includes(noAcc(v).trim().toUpperCase());\nconst TAB_CODES = { 'thuc don': 'td', 'thong bao': 'tb', 'lich/tkb': 'lich', 'lich': 'lich', 'tin hoat dong': 'tin' };\nconst TAB_EMOJI = { td: '🍽️', tb: '📢', lich: '📅', tin: '🌟' };\nconst tabCode = (tab) => TAB_CODES[low(tab)] || low(tab).replace(/[^a-z0-9]+/g, '');\nconst parseTabs = (v) => String(v || 'Thực đơn').split(',').map((t) => t.trim()).filter(Boolean);\nconst colLetter = (i) => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };\nconst qTab = (tab) => `'${String(tab).replace(/'/g, \"''\")}'`;\nconst batchQuery = (tabs) => tabs.map((t) => 'ranges=' + encodeURIComponent(`${qTab(t)}!A1:Z`)).join('&');\n// valueRange -> { cols: {header: letter}, rows: [{...header: value, row_number}] }\nconst readTab = (vr) => {\n  const values = (vr && vr.values) || [];\n  const header = (values[0] || []).map((h) => String(h ?? '').trim());\n  const cols = {};\n  header.forEach((h, i) => { if (h) cols[h] = colLetter(i); });\n  const rows = values.slice(1).map((r, i) => {\n    const o = { row_number: i + 2 };\n    header.forEach((h, j) => { if (h) o[h] = r[j] ?? ''; });\n    return o;\n  });\n  return { cols, rows };\n};\nconst cell = (tab, cols, header, row) => {\n  if (!cols[header]) throw new Error(`Tab \"${tab}\" thiếu cột \"${header}\"`);\n  return `${qTab(tab)}!${cols[header]}${row}`;\n};\nconst PHONE = /(?:\\+?84|0)(?:\\d[\\s.-]?){8,10}\\d/;\nconst nowVN = () => new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nconst todayVN = () => new Date().toLocaleDateString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh' });\n// ---- end shared helpers ----\n\n// Validate each approve/return against the current sheet and prepare the cells to write.\nconst cfg = {};\nfor (const it of $('Đọc Config').all()) { const k = String(it.json['Key'] ?? '').trim(); if (k) cfg[k] = String(it.json['Value'] ?? '').trim(); }\nconst tabs = parseTabs(cfg.CONTENT_TABS);\nconst ranges = ($input.first().json.valueRanges) || [];\nconst sheet = {};\ntabs.forEach((t, i) => { sheet[t] = readTab(ranges[i]); });\nconst out = [];\nfor (const it of $('Theo hành động').all(1)) {\n  const a = it.json;\n  const s = sheet[a.tab] || { cols: {}, rows: [] };\n  const r = s.rows.find((x) => x.row_number === Number(a.row_number));\n  const ref = `${a.code} ${a.row_number}`;\n  let ok = false, reply, data = [];\n  if (!r || !String(r['Ngày'] ?? '').trim()) reply = `Không có hàng ${a.row_number} trong tab ${a.tab}.`;\n  else if (truthy(r['Đã đăng'])) reply = `${ref} (${a.tab} ngày ${r['Ngày']}) đã đăng rồi.`;\n  else if (a.action_name === 'approve' && truthy(r['Duyệt'])) reply = `${ref} đã được duyệt trước đó.`;\n  else if (a.action_name === 'approve' && !String(r['Bản website'] ?? '').trim()) reply = `${ref} chưa có bản nháp nên chưa duyệt được.`;\n  else {\n    ok = true;\n    if (a.action_name === 'approve') {\n      data = [\n        { range: cell(a.tab, s.cols, 'Duyệt', r.row_number), values: [[true]] },\n        { range: cell(a.tab, s.cols, 'Người duyệt', r.row_number), values: [[a.approver]] },\n        { range: cell(a.tab, s.cols, 'Thời điểm duyệt', r.row_number), values: [[nowVN()]] },\n      ];\n      reply = `Đã duyệt ${ref} (${a.tab} ngày ${r['Ngày']}). Hệ thống sẽ đăng trong ít phút.`;\n    } else {\n      const note = [String(r['Ghi chú'] ?? '').trim(), `Trả lại bởi ${a.approver}: ${a.reason}`].filter(Boolean).join(' | ');\n      data = [{ range: cell(a.tab, s.cols, 'Ghi chú', r.row_number), values: [[note]] }];\n      reply = `Đã trả lại ${ref}. Lý do: ${a.reason}. Người nhập sửa trên bảng tính hoặc gửi lại.`;\n    }\n  }\n  out.push({ json: { ...a, ok, reply, data, route: ok ? 0 : 1, ngay: r ? String(r['Ngày'] ?? '') : '' } });\n}\nreturn out;\n"
       }
     },
     {
@@ -284,7 +290,7 @@
           ]
         },
         "options": {
-          "cellFormat": "USER_ENTERED"
+          "cellFormat": "RAW"
         }
       },
       "credentials": {
@@ -366,7 +372,10 @@
         }
       },
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "id": "z-21",
@@ -467,7 +476,10 @@
           "name": "Google Sheets OAuth2"
         }
       },
-      "executeOnce": true
+      "executeOnce": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -495,7 +507,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -528,7 +543,10 @@
         }
       },
       "executeOnce": true,
-      "alwaysOutputData": true
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -566,7 +584,10 @@
           "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
           "name": "Google Sheets OAuth2"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -588,6 +609,152 @@
       "position": [
         1760,
         520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "[YOUR_GOOGLE_SHEETS_CREDENTIAL_ID]",
+          "name": "Google Sheets OAuth2"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "// Audit Log: one row per approval or return made through Zalo (who, what, when, which channel).\n// Runs only after the Sheet write succeeded; an HTTP error stops the run before this node.\nconst stamp = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour12: false }).replace(',', '');\nreturn $input.all().map((it, i) => {\n  const a = $('Kiểm tra hàng').itemMatching(i).json;\n  const approve = a.action_name === 'approve';\n  return { json: {\n    Timestamp: stamp, Tab: a.tab, Row: a.row_number, 'Content date': a.ngay || '',\n    'Approved by': a.approver, 'Approved at': approve ? stamp : '',\n    Method: approve ? 'Zalo: duyệt' : 'Zalo: trả lại', 'Post URL': '',\n    Result: approve ? 'APPROVED' : 'RETURNED: ' + String(a.reason || '').slice(0, 300),\n  } };\n});\n"
+      },
+      "id": "z-30",
+      "name": "Dòng nhật ký duyệt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "[YOUR_GOOGLE_SHEET_ID]",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Audit Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $json[\"Timestamp\"] }}",
+            "Tab": "={{ $json[\"Tab\"] }}",
+            "Row": "={{ $json[\"Row\"] }}",
+            "Content date": "={{ $json[\"Content date\"] }}",
+            "Approved by": "={{ $json[\"Approved by\"] }}",
+            "Approved at": "={{ $json[\"Approved at\"] }}",
+            "Method": "={{ $json[\"Method\"] }}",
+            "Post URL": "={{ $json[\"Post URL\"] }}",
+            "Result": "={{ $json[\"Result\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Tab",
+              "displayName": "Tab",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Row",
+              "displayName": "Row",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Content date",
+              "displayName": "Content date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Approved by",
+              "displayName": "Approved by",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Approved at",
+              "displayName": "Approved at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Method",
+              "displayName": "Method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Post URL",
+              "displayName": "Post URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            },
+            {
+              "id": "Result",
+              "displayName": "Result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": false
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "id": "z-31",
+      "name": "Ghi Audit Log (Zalo)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2660,
+        160
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -809,6 +976,11 @@
             "node": "Trả lời sau khi duyệt",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Dòng nhật ký duyệt",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -862,6 +1034,17 @@
         [
           {
             "node": "Tab cần đọc (báo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dòng nhật ký duyệt": {
+      "main": [
+        [
+          {
+            "node": "Ghi Audit Log (Zalo)",
             "type": "main",
             "index": 0
           }
